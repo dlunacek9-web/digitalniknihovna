@@ -47,7 +47,7 @@ select
       and has_function_privilege('anon', p.oid, 'execute')) as funkci_pro_anon;
 ```
 
-Správný výsledek je `6, 0, 0, 0`. Jiný výsledek znamená, že aplikaci zatím nemáš používat.
+Správný výsledek je `8, 0, 0, 0`. Jiný výsledek znamená, že aplikaci zatím nemáš používat.
 
 ## 4. Přihlašování
 
@@ -120,4 +120,26 @@ Skript spustí migrace na lokálním Postgresu (PGlite) s napodobenými rolemi S
 
 ## Mazání účtů
 
-Čtenář si účet smaže sám na stránce Účet. Funkce `delete_my_account` uvolní jeho aktivně půjčené výtisky, smaže historii jeho výpůjček a pak účet. Jediný správce knihovny účet smazat nemůže, nejdřív musí jmenovat dalšího správce. Migrace `20261104000500_delete_account.sql` se musí spustit i na živém projektu.
+Čtenář si účet smaže sám na stránce Účet. Funkce `delete_my_account` uvolní výtisky z jeho schválených žádostí, smaže historii jeho výpůjček a pak účet. Účet čtenáře, který má doma nevrácenou knihu, smazat nejde, nejdřív ji musí vrátit. Jediný správce knihovny účet smazat nemůže, nejdřív musí jmenovat dalšího správce.
+
+Správce aplikace smí smazat i účet s nevrácenou knihou. Výtisk se pak v katalogu vyřadí (stav nedostupný), aby ho knihovník nepůjčil dalšímu čtenáři.
+
+## Správce aplikace
+
+Správce aplikace (stránka `/admin`) je účet, jehož id je v tabulce `private.app_admins`. Email o správci nerozhoduje, takže nový účet se stejnou adresou správcem nebude.
+
+Přidání správce v **SQL Editoru** (účet musí už existovat):
+
+```sql
+insert into private.app_admins (user_id)
+select id from auth.users where email = 'adresa@spravce.cz';
+```
+
+Odebrání:
+
+```sql
+delete from private.app_admins
+where user_id = (select id from auth.users where email = 'adresa@spravce.cz');
+```
+
+Smazáním účtu zmizí i jeho řádek v `private.app_admins`.

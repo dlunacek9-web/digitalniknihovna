@@ -130,7 +130,7 @@ function DeleteAccount() {
     return (
       <div className="plain-form">
         <h2>Smazat účet</h2>
-        <p className="plain-muted">Účet se nadobro smaže i s tvými chatami, knihami v nich a historií výpůjček.</p>
+        <p className="plain-muted">Účet se nadobro smaže i s tvými chatami, knihami v nich a historií výpůjček. Když máš doma nevrácenou knihu z knihovny, nejdřív ji vrať.</p>
         <button type="button" className="plain-btn plain-btn--danger" onClick={() => setOpen(true)}>
           Smazat účet…
         </button>

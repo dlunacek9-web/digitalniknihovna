@@ -386,7 +386,11 @@ async function main() {
 
   console.log('Správce aplikace');
   const owner = await createUser('Daniel');
-  await db.query(`update auth.users set email = 'daniel@lunacek.cz', email_confirmed_at = now() where id = $1`, [owner]);
+  await db.query('insert into private.app_admins (user_id) values ($1)', [owner]);
+  const impostor = await createUser('Stejný email');
+  await db.query(`update auth.users set email = 'daniel@lunacek.cz', email_confirmed_at = now() where id = $1`, [impostor]);
+  check('potvrzený email správce sám o sobě správcem nedělá', (await one(impostor, 'select public.is_app_admin() as a')).a === false);
+  await denied('authenticated nečte seznam správců', reader1, 'select * from private.app_admins', [], /permission denied/);
   await denied('čtenář není správce aplikace', reader1, 'select public.admin_list_users()', [], /Jen správce/);
   await denied('čtenář nesmaže knihovnu přes admin', reader1, 'select public.admin_delete_library($1)', [libB.id], /Jen správce/);
   await denied('čtenář nesmaže účet přes admin', reader1, 'select public.admin_delete_user($1)', [reader2], /Jen správce/);
@@ -398,8 +402,35 @@ async function main() {
   await denied('správce aplikace nesmaže jediného správce knihovny', owner, 'select public.admin_delete_user($1)', [adminA], /jediný správce/);
   await as(owner, 'select public.admin_delete_user($1)', [reader2]);
   check('účet je smazán', (await db.query('select 1 from auth.users where id = $1', [reader2])).rows.length === 0);
+
+  console.log('Smazání účtu s nevrácenou knihou');
+  await as(adminA, 'update public.libraries set loans_enabled = true where id = $1', [libA.id]);
+  const homeItem = await one(adminA, `insert into public.catalog_items (library_id, title) values ($1, 'Doma') returning *`, [libA.id]);
+  const keptItem = await one(adminA, `insert into public.catalog_items (library_id, title) values ($1, 'Schváleno') returning *`, [libA.id]);
+  const holder = await createUser('Má knihu doma');
+  const homeLoan = await one(holder, 'select * from public.request_loan($1)', [homeItem.id]);
+  const keptLoan = await one(holder, 'select * from public.request_loan($1)', [keptItem.id]);
+  await as(adminA, 'select public.approve_loan($1)', [homeLoan.id]);
+  await as(adminA, 'select public.approve_loan($1)', [keptLoan.id]);
+  await as(adminA, 'select public.pickup_loan($1)', [homeLoan.id]);
+  await denied('účet s nevrácenou knihou nejde smazat', holder, 'select public.delete_my_account()', [], /nevrácených knih/);
+  check('výtisk zůstal půjčený', (await itemStatus(homeItem.id)) === 'on_loan');
+  await as(adminA, 'select public.return_loan($1)', [homeLoan.id]);
+  await as(holder, 'select public.delete_my_account()');
+  check('po vrácení jde účet smazat', (await db.query('select 1 from auth.users where id = $1', [holder])).rows.length === 0);
+  check('schválený výtisk se po smazání uvolní', (await itemStatus(keptItem.id)) === 'available');
+
+  const holder2 = await createUser('Smaže správce');
+  const lostLoan = await one(holder2, 'select * from public.request_loan($1)', [homeItem.id]);
+  await as(adminA, 'select public.approve_loan($1)', [lostLoan.id]);
+  await as(adminA, 'select public.pickup_loan($1)', [lostLoan.id]);
+  await as(owner, 'select public.admin_delete_user($1)', [holder2]);
+  check('správce smaže účet s knihou, výtisk se vyřadí', (await itemStatus(homeItem.id)) === 'unavailable');
+
   await as(owner, 'select public.admin_delete_library($1)', [libB.id]);
   check('knihovna je smazána', (await db.query('select 1 from public.libraries where id = $1', [libB.id])).rows.length === 0);
+  await as(owner, 'select public.admin_delete_user($1)', [owner]);
+  check('smazaný správce zmizí ze seznamu správců', (await db.query('select 1 from private.app_admins')).rows.length === 0);
 
   await db.close();
   console.log(`\nProšlo: ${passed}, neprošlo: ${failures.length}`);
