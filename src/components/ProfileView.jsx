@@ -27,12 +27,16 @@ export default function ProfileView({ books, onDataImported, showNotification, o
     if (!file) return;
 
     try {
-      const result = await importLibraryData(parseJsonBackup(await file.text()));
+      const backup = parseJsonBackup(await file.text());
+      const result = await importLibraryData(backup);
       onDataImported();
       const skipped = result.booksSkipped
         ? `, ${result.booksSkipped} ${plural(result.booksSkipped, 'kniha už v chatě byla', 'knihy už v chatě byly', 'knih už v chatě bylo')}`
         : '';
-      showNotification(`Obnoveno ${result.booksAdded} ${plural(result.booksAdded, 'kniha', 'knihy', 'knih')}${skipped}.`);
+      const invalid = backup.invalid
+        ? `, ${backup.invalid} ${plural(backup.invalid, 'poškozená kniha se přeskočila', 'poškozené knihy se přeskočily', 'poškozených knih se přeskočilo')}`
+        : '';
+      showNotification(`Obnoveno ${result.booksAdded} ${plural(result.booksAdded, 'kniha', 'knihy', 'knih')}${skipped}${invalid}.`);
     } catch (err) {
       showNotification(err.message || 'Import se nezdařil.', 'error');
     }

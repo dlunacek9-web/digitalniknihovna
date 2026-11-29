@@ -29,9 +29,13 @@ const CSV_COLUMNS = [
   ['Přidáno', (book) => book.created_at]
 ];
 
+// Buňka začínající = + @ by Excel vyhodnotil jako vzorec (názvy knih přicházejí i z Open Library).
+const FORMULA_START = /^[=+@]/;
+
 function escapeCsvValue(value) {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  let text = value === null || value === undefined ? '' : String(value);
+  if (FORMULA_START.test(text)) text = `'${text}`;
+  return /[";\t\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 // Semicolon separator + BOM so Czech Excel opens the file correctly.
@@ -56,10 +60,44 @@ export function parseJsonBackup(text) {
     throw new Error('Soubor není záloha z Lukutupy.');
   }
 
+  const books = [];
+  let invalid = 0;
+  for (const raw of data.books) {
+    const book = cleanBackupBook(raw);
+    if (book) books.push(book);
+    else invalid += 1;
+  }
+
   return {
-    libraries: data.libraries.filter((lib) => lib && lib.id && lib.name),
-    books: data.books.filter((book) => book && book.title)
+    libraries: data.libraries
+      .filter((lib) => lib && lib.id && String(lib.name ?? '').trim())
+      .map((lib) => ({ ...lib, name: String(lib.name).trim().slice(0, 200) })),
+    books,
+    invalid
   };
+}
+
+// Databáze má na sloupcích limity (název 500 znaků, data knihy 20 000 bajtů).
+// Jedna kniha mimo limit by shodila celou dávku importu, proto se opraví nebo přeskočí tady.
+const MAX_BOOK_BYTES = 16000;
+
+function cleanBackupBook(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title ?? '').trim().slice(0, 500);
+  if (!title) return null;
+
+  const book = {
+    ...raw,
+    title,
+    authors: raw.authors == null ? raw.authors : String(raw.authors).slice(0, 500),
+    isbn: raw.isbn == null ? raw.isbn : String(raw.isbn).slice(0, 20)
+  };
+  // Obálka jen přes https, stejně jako v ručním formuláři a v katalogu knihovny.
+  const cover = String(raw.cover_url ?? '');
+  if (!(cover.startsWith('https://') && cover.length <= 1000)) delete book.cover_url;
+
+  if (new TextEncoder().encode(JSON.stringify(book)).length > MAX_BOOK_BYTES) return null;
+  return book;
 }
 
 export function backupFileName(extension) {
