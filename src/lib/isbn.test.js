@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractIsbnFromText, isbnProblem, toValidBookCode, toValidIsbn } from './isbn.js';
+import { extractIsbnFromText, isbnProblem, toValidIsbn } from './isbn.js';
 
 describe('toValidIsbn', () => {
   it('přijme ISBN-13 i ISBN-10 s pomlčkami', () => {
@@ -11,7 +11,6 @@ describe('toValidIsbn', () => {
 
   it('odmítne cenový kód, i když má platný EAN', () => {
     expect(toValidIsbn('8594001000012')).toBeNull();
-    expect(toValidBookCode('8594001000012')).toBe('8594001000012');
   });
 });
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Flashlight, SwitchCamera, ArrowLeft, AlertCircle, KeyRound, Search, ScanLine, Loader2, Library, BookPlus } from 'lucide-react';
+import { isbnProblem } from '../lib/isbn';
 import { FRAME_H, FRAME_W, useBarcodeCamera } from '../lib/useBarcodeCamera';
 
 function cleanIsbnFrontend(isbnStr) {
@@ -47,6 +48,11 @@ export default function BookScanner({
     }
     if (!/^(?:\d{9}[\dX]|\d{13})$/.test(cleaned)) {
       setManualError('ISBN má mít 10 nebo 13 číslic. Kniha bez ISBN? Přidej ji ručně níže.');
+      return;
+    }
+    const problem = isbnProblem(cleaned);
+    if (problem) {
+      setManualError(problem);
       return;
     }
 
