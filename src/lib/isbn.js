@@ -20,18 +20,6 @@ export function hasValidIsbn10Checksum(code) {
   return sum % 11 === 0;
 }
 
-/** Kód z knihy včetně EAN-8 a UPC. Kontrolní číslice zastaví rozmazané přečtení. */
-export function toValidBookCode(rawText) {
-  const code = compact(rawText);
-  if (/^\d{13}$/.test(code) || /^\d{12}$/.test(code) || /^\d{8}$/.test(code)) {
-    return hasValidEanChecksum(code) ? code : null;
-  }
-  if (/^\d{9}[\dX]$/.test(code)) {
-    return hasValidIsbn10Checksum(code) ? code : null;
-  }
-  return null;
-}
-
 /** Jen skutečné ISBN: cenové a skladové kódy vedle čárového kódu se přeskočí. */
 export function toValidIsbn(rawText) {
   const code = compact(rawText);

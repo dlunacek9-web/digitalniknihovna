@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toValidBookCode } from './isbn';
+import { toValidIsbn } from './isbn';
 
 // Formats for BarcodeDetector (native in Chrome / Android, ZXing WASM elsewhere, e.g. iOS)
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
@@ -76,7 +76,7 @@ function grabFrameCanvas(videoEl, boxEl, digitalZoom, regionW, regionH) {
   return canvas;
 }
 
-export async function detectCode(detector, canvas, accept = toValidBookCode) {
+export async function detectCode(detector, canvas, accept = toValidIsbn) {
   try {
     const results = await detector.detect(canvas);
     for (const result of results) {
@@ -95,7 +95,7 @@ export async function detectCode(detector, canvas, accept = toValidBookCode) {
  * v záběru, se počítá jen jednou; další výtisk se započítá, až kód ze záběru zmizí.
  * `paused` zastaví jen čtení čárového kódu, náhled i `grabFrame` běží dál.
  */
-export function useBarcodeCamera({ onCode, accept = toValidBookCode, paused = false, continuous = false }) {
+export function useBarcodeCamera({ onCode, accept = toValidIsbn, paused = false, continuous = false }) {
   const videoRef = useRef(null);
   const boxRef = useRef(null);
   const streamRef = useRef(null);
